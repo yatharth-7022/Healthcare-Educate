@@ -1,0 +1,57 @@
+import type {
+  AdminQuestionSetDetail,
+  AdminQuestionSetSummary,
+  AdminSaveQuestionSetResult,
+  CloudinaryUploadSignature,
+  UpdateQuestionSetInput,
+} from "@shared/models/adminQuestionBank";
+import type {
+  CreatePracticeQuestionSetInput,
+  PracticeQuestionSet,
+} from "@shared/models/practice";
+import { authenticatedRequest } from "@/lib/practice-api";
+
+/** Parameters for sending one image straight to Cloudinary (the API secret stays on the server). */
+export function signQuestionImageUpload() {
+  return authenticatedRequest<CloudinaryUploadSignature>("/api/admin/uploads/sign", {
+    method: "POST",
+  });
+}
+
+export function listAdminQuestionSets(filter: { categoryId?: string; subcategoryId?: string } = {}) {
+  const query = new URLSearchParams();
+  if (filter.categoryId) query.set("categoryId", filter.categoryId);
+  if (filter.subcategoryId) query.set("subcategoryId", filter.subcategoryId);
+  const suffix = query.size > 0 ? `?${query}` : "";
+  return authenticatedRequest<{ questionSets: AdminQuestionSetSummary[] }>(
+    `/api/admin/question-sets${suffix}`,
+    { method: "GET" },
+  );
+}
+
+export function getAdminQuestionSet(id: number) {
+  return authenticatedRequest<AdminQuestionSetDetail>(`/api/admin/question-sets/${id}`, {
+    method: "GET",
+  });
+}
+
+export function createAdminQuestionSet(input: CreatePracticeQuestionSetInput) {
+  return authenticatedRequest<{ questionSet: PracticeQuestionSet }>("/api/admin/question-sets", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function saveAdminQuestionSet(id: number, input: UpdateQuestionSetInput) {
+  return authenticatedRequest<AdminSaveQuestionSetResult>(`/api/admin/question-sets/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+}
+
+export function setAdminQuestionSetPublished(id: number, isPublished: boolean) {
+  return authenticatedRequest<AdminQuestionSetDetail>(`/api/admin/question-sets/${id}/publish`, {
+    method: "PATCH",
+    body: JSON.stringify({ isPublished }),
+  });
+}

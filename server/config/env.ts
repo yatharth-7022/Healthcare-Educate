@@ -33,6 +33,13 @@ export const config = {
     webhookSecret: process.env.STRIPE_WEBHOOK_SECRET || "",
   },
 
+  // Cloudinary (question-bank image uploads, signed server-side)
+  cloudinary: {
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME || "",
+    apiKey: process.env.CLOUDINARY_API_KEY || "",
+    apiSecret: process.env.CLOUDINARY_API_SECRET || "",
+  },
+
   // Frontend URL
   frontendUrl: process.env.FRONTEND_URL || "http://localhost:5173",
 };
