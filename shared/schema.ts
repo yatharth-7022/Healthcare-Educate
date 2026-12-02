@@ -33,6 +33,22 @@ const richDocSchema = z.custom<RichDoc>((value) => typeof value === "object" && 
   },
 );
 
+/**
+ * A readable message for a validation issue. Authored-text fields accept "a string or a document",
+ * which zod reports as an unhelpful "Invalid input"; this finds the real reason instead.
+ */
+export function issueMessage(issue: z.ZodIssue): string {
+  if (issue.code === z.ZodIssueCode.invalid_union) {
+    const nested = issue.unionErrors.flatMap((error) => error.issues);
+    const custom = nested.find((item) => item.code === z.ZodIssueCode.custom);
+    if (custom) return custom.message;
+    if (nested.some((item) => item.code === z.ZodIssueCode.too_small)) return "Text cannot be empty";
+    return "Enter some text";
+  }
+  if (issue.code === z.ZodIssueCode.too_small && issue.type === "string") return "Text cannot be empty";
+  return issue.message;
+}
+
 /** Authored text: a plain string (legacy, `$math$` allowed) or a rich-text document. */
 export const richTextSchema = z.union([z.string().min(1), richDocSchema]);
 

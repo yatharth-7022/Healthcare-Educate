@@ -3,9 +3,11 @@ import type {
   RichText,
   StemBlock,
   StemTabBlock,
+  WorkedSolution,
 } from "@shared/models/practice";
+import { isRichTextEmpty } from "@shared/richText";
 import type { AnswerCounts } from "@shared/models/adminQuestionBank";
-import { updateQuestionSetSchema } from "@shared/schema";
+import { issueMessage, updateQuestionSetSchema } from "@shared/schema";
 
 /**
  * Pure state and helpers for the question-set editor. Everything here takes a value and returns a
@@ -364,6 +366,68 @@ export function moveOption(question: PracticeMcqQuestion, from: number, to: numb
 }
 
 // ---------------------------------------------------------------------------
+// Worked solutions
+// ---------------------------------------------------------------------------
+
+export function blankWorkedSolution(): WorkedSolution {
+  return {
+    steps: [{ heading: "Step 1", body: "Explain this step." }],
+    answer: "State the final answer.",
+  };
+}
+
+export function addSolutionStep(solution: WorkedSolution): WorkedSolution {
+  return {
+    ...solution,
+    steps: [...solution.steps, { heading: `Step ${solution.steps.length + 1}`, body: "Explain this step." }],
+  };
+}
+
+/** The answer box sits before `steps[answerIndex]`; keep it inside the list when steps shrink. */
+export function removeSolutionStep(solution: WorkedSolution, index: number): WorkedSolution {
+  if (solution.steps.length <= 1 || index < 0 || index >= solution.steps.length) return solution;
+  const steps = removeAt(solution.steps, index);
+  return {
+    ...solution,
+    steps,
+    ...(solution.answerIndex !== undefined ? { answerIndex: Math.min(solution.answerIndex, steps.length) } : {}),
+  };
+}
+
+export function moveSolutionStep(solution: WorkedSolution, from: number, to: number): WorkedSolution {
+  const steps = moveItem(solution.steps, from, to);
+  return steps === solution.steps ? solution : { ...solution, steps };
+}
+
+/** `undefined` puts the answer box after the last step (the default). */
+export function setAnswerPosition(solution: WorkedSolution, stepIndex: number | undefined): WorkedSolution {
+  const { answerIndex: _drop, ...rest } = solution;
+  return stepIndex === undefined || stepIndex >= solution.steps.length ? rest : { ...rest, answerIndex: stepIndex };
+}
+
+export function addElimination(solution: WorkedSolution, optionCount: number): WorkedSolution {
+  const eliminations = solution.eliminations ?? [];
+  const used = new Set(eliminations.map((e) => e.option));
+  const label = OPTION_LABELS.slice(0, optionCount).find((l) => !used.has(l)) ?? OPTION_LABELS[0];
+  return { ...solution, eliminations: [...eliminations, { option: label, reason: "Why this option is wrong." }] };
+}
+
+export function removeElimination(solution: WorkedSolution, index: number): WorkedSolution {
+  const eliminations = removeAt(solution.eliminations ?? [], index);
+  const { eliminations: _drop, ...rest } = solution;
+  return eliminations.length > 0 ? { ...rest, eliminations } : rest;
+}
+
+/** Explanation text for questions without a worked solution; cleared text removes the field. */
+export function setExplanation(question: PracticeMcqQuestion, value: RichText): PracticeMcqQuestion {
+  if (isRichTextEmpty(value)) {
+    const { explanation: _drop, ...rest } = question;
+    return rest;
+  }
+  return { ...question, explanation: value };
+}
+
+// ---------------------------------------------------------------------------
 // Saving: validation and the answer-key warning
 // ---------------------------------------------------------------------------
 
@@ -400,17 +464,28 @@ export function findFirstIssue(set: EditableSet): EditorIssue | null {
   if (root === "questions" && typeof index === "number") {
     const field = rest.find((part) => typeof part === "string") as string | undefined;
     const optionIndex = rest.find((part, i) => typeof part === "number" && rest[i - 1] === "options") as number | undefined;
-    const where =
+    let where =
       field === "options" && optionIndex !== undefined
         ? `option ${OPTION_LABELS[optionIndex] ?? optionIndex + 1}`
         : (field && PATH_NAMES[field]) || field || "";
+    if (field === "workedSolution") {
+      const part = rest[rest.indexOf("workedSolution") + 1] as string | undefined;
+      const n = rest[rest.indexOf("workedSolution") + 2];
+      const what = rest[rest.indexOf("workedSolution") + 3] as string | undefined;
+      where =
+        part === "steps" && typeof n === "number"
+          ? `worked solution › step ${n + 1}${what ? ` ${what}` : ""}`
+          : part === "eliminations" && typeof n === "number"
+            ? `worked solution › elimination ${n + 1}`
+            : `worked solution${part ? ` › ${part}` : ""}`;
+    }
     return {
-      message: `Question ${index + 1}${where ? ` › ${where}` : ""}: ${issue.message}`,
+      message: `Question ${index + 1}${where ? ` › ${where}` : ""}: ${issueMessage(issue)}`,
       questionIndex: index,
     };
   }
-  if (root === "stem") return { message: `Passage: ${issue.message}` };
-  return { message: issue.message };
+  if (root === "stem") return { message: `Passage: ${issueMessage(issue)}` };
+  return { message: issueMessage(issue) };
 }
 
 export type AnswerKeyChange = { questionId: string; questionNumber: number; answers: number };

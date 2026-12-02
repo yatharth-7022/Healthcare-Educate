@@ -30,6 +30,7 @@ import { OptionsEditor } from "@/components/admin/editor/OptionsEditor";
 import { QuestionStrip } from "@/components/admin/editor/QuestionStrip";
 import { StudentPreview } from "@/components/admin/editor/StudentPreview";
 import { TabsEditor } from "@/components/admin/editor/TabsEditor";
+import { WorkedSolutionEditor } from "@/components/admin/editor/WorkedSolutionEditor";
 import {
   answeredKeyChanges,
   blankQuestion,
@@ -125,6 +126,17 @@ export function SetEditor({ setId, categoryName, subcategoryName, initial, onSav
   const updateQuestion = (index: number, next: PracticeMcqQuestion, structural: boolean) =>
     edit((set) => ({ ...set, questions: replaceAt(set.questions, index, next) }), structural);
   const updateStem = (stem: StemBlock[], structural: boolean) => edit((set) => ({ ...set, stem }), structural);
+
+  // The title bar and toolbar stick to the top. Without an offset, the browser scrolls a field it
+  // is bringing into view (a click, Tab, a caret moving down) to the very top, behind that bar.
+  useEffect(() => {
+    const root = document.documentElement;
+    const previous = root.style.scrollPaddingTop;
+    root.style.scrollPaddingTop = "13rem";
+    return () => {
+      root.style.scrollPaddingTop = previous;
+    };
+  }, []);
 
   // ---- drafts: crash recovery for unsaved work -----------------------------------------------
   useEffect(() => {
@@ -462,6 +474,11 @@ export function SetEditor({ setId, categoryName, subcategoryName, initial, onSav
             </div>
           </QuestionAside>
         </QuestionSetLayout>
+      )}
+
+      {/* Full width, like the solution card on the student's review page */}
+      {mode === "edit" && (
+        <WorkedSolutionEditor question={question} onChange={(next, structural) => updateQuestion(qIndex, next, structural)} />
       )}
 
       <AlertDialog open={pendingKeyChanges !== null} onOpenChange={(open) => !open && setPendingKeyChanges(null)}>

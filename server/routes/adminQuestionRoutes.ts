@@ -2,6 +2,7 @@ import { Request, Response, Router } from "express";
 import { z } from "zod";
 import {
   createQuestionSetSchema,
+  issueMessage,
   publishQuestionSetSchema,
   restoreRevisionSchema,
   updateQuestionSetSchema,
@@ -26,7 +27,7 @@ function parseBody<T extends z.ZodTypeAny>(schema: T, body: unknown): z.infer<T>
   if (!result.success) {
     const issue = result.error.issues[0];
     const where = issue.path.length > 0 ? `${issue.path.join(".")}: ` : "";
-    throw new ValidationError(`${where}${issue.message}`);
+    throw new ValidationError(`${where}${issueMessage(issue)}`);
   }
   return result.data;
 }
