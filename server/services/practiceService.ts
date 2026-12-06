@@ -155,7 +155,7 @@ function mapCategoryProgress(
   });
 }
 
-function mapQuestionSet(questionSet: {
+export function mapQuestionSet(questionSet: {
   id: number;
   categoryId: string;
   subcategoryId: string;
