@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, Loader2, Redo2, Save, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, History, Loader2, Monitor, Redo2, Save, Smartphone, Tablet, Undo2 } from "lucide-react";
 import type { AdminSaveQuestionSetResult, AnswerCounts, UpdateQuestionSetInput } from "@shared/models/adminQuestionBank";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +29,9 @@ import { BlockEditor } from "@/components/admin/editor/BlockEditor";
 import { OptionsEditor } from "@/components/admin/editor/OptionsEditor";
 import { QuestionStrip } from "@/components/admin/editor/QuestionStrip";
 import { StudentPreview } from "@/components/admin/editor/StudentPreview";
+import { DevicePreview } from "@/components/admin/editor/DevicePreview";
+import { RevisionsDrawer } from "@/components/admin/editor/RevisionsDrawer";
+import { DEVICES, type DeviceId } from "@/lib/admin/previewProtocol";
 import { TabsEditor } from "@/components/admin/editor/TabsEditor";
 import { WorkedSolutionEditor } from "@/components/admin/editor/WorkedSolutionEditor";
 import {
@@ -111,6 +114,8 @@ export function SetEditor({ setId, categoryName, subcategoryName, initial, onSav
   const [banner, setBanner] = useState<Banner | null>(null);
   const [pendingKeyChanges, setPendingKeyChanges] = useState<AnswerKeyChange[] | null>(null);
   const [draftOffer, setDraftOffer] = useState<Draft | null>(null);
+  const [device, setDevice] = useState<DeviceId>("desktop");
+  const [historyOpen, setHistoryOpen] = useState(false);
   const savingRef = useRef(false);
 
   const qIndex = Math.min(questionIndex, present.questions.length - 1);
@@ -318,6 +323,10 @@ export function SetEditor({ setId, categoryName, subcategoryName, initial, onSav
             </Button>
           </div>
 
+          <Button type="button" variant="outline" size="sm" onClick={() => setHistoryOpen(true)} aria-label="Version history" data-testid="history-button">
+            <History className="mr-1 h-4 w-4" /> History
+          </Button>
+
           <Button type="button" onClick={requestSave} disabled={!dirty || saving} aria-label="Save" data-testid="save-button">
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
             {dirty ? "Save" : "Saved"}
@@ -385,14 +394,48 @@ export function SetEditor({ setId, categoryName, subcategoryName, initial, onSav
         onDelete={deleteCurrent}
       />
 
+      {mode !== "edit" && (
+        <div className="flex items-center gap-1 self-start rounded-md bg-muted p-0.5 text-xs w-fit" role="group" aria-label="Preview device">
+          {DEVICES.map((item) => {
+            const Icon = item.id === "desktop" ? Monitor : item.id === "tablet" ? Tablet : Smartphone;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={device === item.id}
+                onClick={() => setDevice(item.id)}
+                className={cn(
+                  "flex items-center gap-1.5 rounded px-3 py-1.5 font-medium transition-colors",
+                  device === item.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" /> {item.label}
+                {item.width ? <span className="text-muted-foreground">{item.width}px</span> : null}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {mode !== "edit" ? (
-        <StudentPreview
-          set={present}
-          questionIndex={qIndex}
-          onQuestionIndexChange={setQuestionIndex}
-          variant={mode}
-          subject={categoryName}
-        />
+        device === "desktop" ? (
+          <StudentPreview
+            set={present}
+            questionIndex={qIndex}
+            onQuestionIndexChange={setQuestionIndex}
+            variant={mode}
+            subject={categoryName}
+          />
+        ) : (
+          <DevicePreview
+            width={DEVICES.find((item) => item.id === device)?.width ?? 820}
+            set={present}
+            questionIndex={qIndex}
+            onQuestionIndexChange={setQuestionIndex}
+            variant={mode}
+            subject={categoryName}
+          />
+        )
       ) : (
         <QuestionSetLayout>
           <StemSection>
@@ -480,6 +523,16 @@ export function SetEditor({ setId, categoryName, subcategoryName, initial, onSav
       {mode === "edit" && (
         <WorkedSolutionEditor question={question} onChange={(next, structural) => updateQuestion(qIndex, next, structural)} />
       )}
+
+      <RevisionsDrawer
+        setId={setId}
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        serverUpdatedAt={serverUpdatedAt}
+        hasUnsavedChanges={dirty}
+        subject={categoryName}
+        onRestored={onReloadLatest}
+      />
 
       <AlertDialog open={pendingKeyChanges !== null} onOpenChange={(open) => !open && setPendingKeyChanges(null)}>
         <AlertDialogContent>

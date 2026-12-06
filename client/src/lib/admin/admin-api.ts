@@ -3,6 +3,8 @@ import type {
   AdminQuestionSetSummary,
   AdminSaveQuestionSetResult,
   CloudinaryUploadSignature,
+  QuestionSetRevisionDetail,
+  QuestionSetRevisionSummary,
   UpdateQuestionSetInput,
 } from "@shared/models/adminQuestionBank";
 import type {
@@ -54,4 +56,25 @@ export function setAdminQuestionSetPublished(id: number, isPublished: boolean) {
     method: "PATCH",
     body: JSON.stringify({ isPublished }),
   });
+}
+
+export function listQuestionSetRevisions(id: number) {
+  return authenticatedRequest<{ revisions: QuestionSetRevisionSummary[] }>(
+    `/api/admin/question-sets/${id}/revisions`,
+    { method: "GET" },
+  );
+}
+
+export function getQuestionSetRevision(id: number, revisionId: number) {
+  return authenticatedRequest<{ revision: QuestionSetRevisionDetail }>(
+    `/api/admin/question-sets/${id}/revisions/${revisionId}`,
+    { method: "GET" },
+  );
+}
+
+export function restoreQuestionSetRevision(id: number, revisionId: number, expectedUpdatedAt: string) {
+  return authenticatedRequest<AdminSaveQuestionSetResult>(
+    `/api/admin/question-sets/${id}/revisions/${revisionId}/restore`,
+    { method: "POST", body: JSON.stringify({ expectedUpdatedAt }) },
+  );
 }

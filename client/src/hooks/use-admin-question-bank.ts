@@ -4,6 +4,9 @@ import type { CreatePracticeQuestionSetInput } from "@shared/models/practice";
 import {
   createAdminQuestionSet,
   getAdminQuestionSet,
+  getQuestionSetRevision,
+  listQuestionSetRevisions,
+  restoreQuestionSetRevision,
   listAdminQuestionSets,
   saveAdminQuestionSet,
   setAdminQuestionSetPublished,
@@ -64,6 +67,35 @@ export function usePublishAdminQuestionSet() {
   return useMutation({
     mutationFn: ({ id, isPublished }: { id: number; isPublished: boolean }) =>
       setAdminQuestionSetPublished(id, isPublished),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ADMIN_SETS_KEY });
+      invalidateStudentContent(queryClient);
+    },
+  });
+}
+
+export function useQuestionSetRevisions(setId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...ADMIN_SETS_KEY, "revisions", setId],
+    queryFn: () => listQuestionSetRevisions(setId),
+    enabled,
+    staleTime: 0,
+  });
+}
+
+export function useQuestionSetRevision(setId: number, revisionId: number | null) {
+  return useQuery({
+    queryKey: [...ADMIN_SETS_KEY, "revision", setId, revisionId],
+    queryFn: () => getQuestionSetRevision(setId, revisionId as number),
+    enabled: revisionId !== null,
+  });
+}
+
+export function useRestoreQuestionSetRevision(setId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ revisionId, expectedUpdatedAt }: { revisionId: number; expectedUpdatedAt: string }) =>
+      restoreQuestionSetRevision(setId, revisionId, expectedUpdatedAt),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ADMIN_SETS_KEY });
       invalidateStudentContent(queryClient);

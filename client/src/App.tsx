@@ -33,6 +33,7 @@ import { AdminGate } from "@/components/admin/AdminGate";
 const QuestionBankList = lazy(() => import("@/pages/admin/QuestionBankList"));
 const NewQuestionSet = lazy(() => import("@/pages/admin/NewQuestionSet"));
 const QuestionSetEditorPage = lazy(() => import("@/pages/admin/QuestionSetEditorPage"));
+const PreviewFrame = lazy(() => import("@/pages/admin/PreviewFrame"));
 
 function AdminPage({ children }: { children: React.ReactNode }) {
   return (
@@ -129,6 +130,14 @@ function Router() {
         <AdminPage>
           <NewQuestionSet />
         </AdminPage>
+      </Route>
+      <Route path="/admin/preview-frame">
+        {/* No login needed: it only draws a draft its parent editor window hands it. */}
+        <ThemeProvider defaultTheme="dark" storageKey="dashboard-theme">
+          <Suspense fallback={null}>
+            <PreviewFrame />
+          </Suspense>
+        </ThemeProvider>
       </Route>
       <Route path="/admin/question-bank/:setId">
         <AdminPage>
