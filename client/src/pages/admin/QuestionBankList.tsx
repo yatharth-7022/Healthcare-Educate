@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Loader2, Pencil, Plus } from "lucide-react";
+import { Loader2, Pencil, Plus, Upload } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -42,11 +42,18 @@ export default function QuestionBankList() {
               Open a set to edit it exactly as students see it. Saving updates the question bank straight away.
             </p>
           </div>
-          <Button asChild>
-            <Link href="/admin/question-bank/new">
-              <Plus className="mr-2 h-4 w-4" /> New question set
-            </Link>
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" asChild>
+              <Link href="/admin/question-bank/import">
+                <Upload className="mr-2 h-4 w-4" /> Import from Word
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href="/admin/question-bank/new">
+                <Plus className="mr-2 h-4 w-4" /> New question set
+              </Link>
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-3">
