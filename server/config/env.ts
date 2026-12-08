@@ -40,6 +40,13 @@ export const config = {
     apiSecret: process.env.CLOUDINARY_API_SECRET || "",
   },
 
+  // OpenAI: reads the layout of uploaded Word question files
+  openai: {
+    apiKey: process.env.OPENAI_API_KEY || "",
+    importModel: process.env.OPENAI_IMPORT_MODEL || "gpt-6-luna",
+    reasoningEffort: (process.env.OPENAI_IMPORT_EFFORT || "low") as "low" | "medium" | "high",
+  },
+
   // Frontend URL
   frontendUrl: process.env.FRONTEND_URL || "http://localhost:5173",
 };

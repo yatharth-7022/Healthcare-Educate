@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { usePracticeProgressSummary } from "@/hooks/use-practice-progress";
 import { useAdminQuestionSets, useCreateAdminQuestionSet } from "@/hooks/use-admin-question-bank";
 import { parseQuestionDoc, withImageUrls, type ImportedSet } from "@/lib/admin/import/parseQuestionDoc";
+import { analyzeLayout } from "@/lib/admin/import/analyzeLayout";
 import { uploadQuestionImage } from "@/lib/admin/uploadImage";
 
 type ImportItem = {
@@ -63,7 +64,7 @@ export default function ImportQuestionSets() {
       setItems((current) => [...current, { key, fileName: file.name, title: "", uploaded: [], status: "reading" }]);
       try {
         if (!/\.docx$/i.test(file.name)) throw new Error("Only Word .docx files can be imported.");
-        const set = await parseQuestionDoc(await file.arrayBuffer(), file.name);
+        const set = await parseQuestionDoc(await file.arrayBuffer(), file.name, analyzeLayout);
         update(key, { set, title: set.title, status: "ready" });
       } catch (error) {
         update(key, { status: "failed", message: error instanceof Error ? error.message : "Could not read the file." });
@@ -188,17 +189,11 @@ export default function ImportQuestionSets() {
           />
         </label>
 
-        <details className="rounded-md border border-border px-4 py-3 text-sm">
-          <summary className="cursor-pointer font-medium">How the Word file should be laid out</summary>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
-            <li>A heading line "Stimulus", then the passage, pictures and tables. A line starting "Figure 1." under a picture becomes its caption.</li>
-            <li>A heading line "Question 1", the question, then options starting "A.", "B.", "C.", "D."</li>
-            <li>A line "Worked solution", then "Strategy", step headings in bold, "Answer: B - …" and "Eliminations".</li>
-            <li>The "Answer:" letter sets the correct option.</li>
-            <li>"Additional Information (Questions 3–5)" becomes an extra tab that opens at question 3.</li>
-            <li>Type equations with Word's equation tool. Text colour, highlighting and alignment are not copied.</li>
-          </ul>
-        </details>
+        <p className="rounded-md border border-border px-4 py-3 text-sm text-muted-foreground">
+          Each file is read by AI, which only sorts your content into passage, questions, options and solutions;
+          it does not rewrite it. Always check the correct answers and the preview before creating. The document's
+          text and pictures are sent to OpenAI for this. State each correct answer in the file.
+        </p>
 
         <ul className="space-y-3">
           {items.map((item) => {
@@ -213,7 +208,7 @@ export default function ImportQuestionSets() {
                   {(item.status === "reading" || item.status === "creating") && (
                     <span className="flex items-center gap-1.5">
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      {item.status === "reading" ? "Reading" : item.progress}
+                      {item.status === "reading" ? "Reading (can take a minute)" : item.progress}
                     </span>
                   )}
                   {item.status === "done" && (
@@ -275,6 +270,17 @@ export default function ImportQuestionSets() {
                         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {warning}
                       </p>
                     ))}
+                    {set.leftOut.length > 0 && (
+                      <details className="text-sm text-muted-foreground">
+                        <summary className="cursor-pointer">Not shown to students ({set.leftOut.length} lines)</summary>
+                        <ul className="mt-1 max-h-48 list-disc overflow-y-auto pl-5">
+                          {Array.from(new Set(set.leftOut)).map((line) => {
+                            const times = set.leftOut.filter((other) => other === line).length;
+                            return <li key={line}>{times > 1 ? `${line} (×${times})` : line}</li>;
+                          })}
+                        </ul>
+                      </details>
+                    )}
                     {set.errors.length === 0 && (
                       <Button
                         type="button"
