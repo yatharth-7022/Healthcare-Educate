@@ -11,9 +11,17 @@ import type {
   CreatePracticeQuestionSetInput,
   PracticeQuestionSet,
 } from "@shared/models/practice";
+import type { AnalyzeImportRequest, ImportLayout } from "@shared/importOutline";
 import { authenticatedRequest } from "@/lib/practice-api";
 
 /** Parameters for sending one image straight to Cloudinary (the API secret stays on the server). */
+export function analyzeImportLayout(input: AnalyzeImportRequest) {
+  return authenticatedRequest<{ layout: ImportLayout }>("/api/admin/import/analyze", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
 export function signQuestionImageUpload() {
   return authenticatedRequest<CloudinaryUploadSignature>("/api/admin/uploads/sign", {
     method: "POST",

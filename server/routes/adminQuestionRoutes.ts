@@ -14,6 +14,8 @@ import { BadRequestError, UnauthorizedError, ValidationError } from "../utils/Ap
 import { adminQuestionService } from "../services/adminQuestionService";
 import { practiceService } from "../services/practiceService";
 import { signQuestionImageUpload } from "../services/cloudinarySigner";
+import { analyzeImportDocument } from "../services/importAnalyzer";
+import { analyzeImportSchema } from "@shared/importOutline";
 
 /**
  * Admin question-bank editor API, mounted at /api/admin. Every route needs a valid login AND
@@ -132,6 +134,16 @@ router.post(
       requireUserId(req),
     );
     return res.status(200).json({ status: "success", data: result });
+  }),
+);
+
+router.post(
+  "/import/analyze",
+  asyncHandler(async (req: Request, res: Response) => {
+    const input = parseBody(analyzeImportSchema, req.body);
+    const { layout, model, usage } = await analyzeImportDocument(input);
+    console.log(`Word import: ${model} read ${input.units.length} units (${usage.input} in, ${usage.output} out)`);
+    return res.status(200).json({ status: "success", data: { layout } });
   }),
 );
 
