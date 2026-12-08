@@ -228,7 +228,7 @@ export function QuestionOptions(props: QuestionOptionsProps) {
               )}
               <OptionText
                 value={option}
-                className={`text-sm ${
+                className={`qb-labelled text-sm ${
                   isCorrect
                     ? "text-green-600 font-medium"
                     : isWrong
@@ -375,7 +375,7 @@ export function QuestionOptions(props: QuestionOptionsProps) {
                     {edit.renderText(option, { kind: "option", optionIndex })}
                   </div>
                 ) : (
-                  <OptionText value={option} className={`block text-sm ${textTone(isCorrect, isWrong)}`}>
+                  <OptionText value={option} className={`qb-labelled block text-sm ${textTone(isCorrect, isWrong)}`}>
                     {mode === "review" ? `${optionLabels[optionIndex]}. ` : ""}
                     <RichContent value={option} />
                   </OptionText>

@@ -239,7 +239,7 @@ function Eliminations({ items }: { items: NonNullable<WorkedSolution["eliminatio
       <h4 className={HEADING_CLASS}>Eliminations</h4>
       <ul className="list-disc space-y-1.5 pl-6 text-sm leading-relaxed text-foreground/90 marker:text-muted-foreground">
         {items.map((item, i) => (
-          <li key={i} className="pl-1">
+          <li key={i} className="qb-labelled pl-1">
             <strong className="font-semibold text-foreground">{item.option}</strong> —{" "}
             <RichContent value={item.reason} />
           </li>

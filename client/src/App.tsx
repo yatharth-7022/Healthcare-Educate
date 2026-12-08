@@ -32,6 +32,7 @@ import { AdminGate } from "@/components/admin/AdminGate";
 // The question editor (TipTap, drag and drop, ...) is only ever needed by admins, so it loads on demand.
 const QuestionBankList = lazy(() => import("@/pages/admin/QuestionBankList"));
 const NewQuestionSet = lazy(() => import("@/pages/admin/NewQuestionSet"));
+const ImportQuestionSets = lazy(() => import("@/pages/admin/ImportQuestionSets"));
 const QuestionSetEditorPage = lazy(() => import("@/pages/admin/QuestionSetEditorPage"));
 const PreviewFrame = lazy(() => import("@/pages/admin/PreviewFrame"));
 
@@ -129,6 +130,11 @@ function Router() {
       <Route path="/admin/question-bank/new">
         <AdminPage>
           <NewQuestionSet />
+        </AdminPage>
+      </Route>
+      <Route path="/admin/question-bank/import">
+        <AdminPage>
+          <ImportQuestionSets />
         </AdminPage>
       </Route>
       <Route path="/admin/preview-frame">
