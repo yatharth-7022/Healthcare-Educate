@@ -15,6 +15,17 @@ import { QbImage } from "./qbImage";
  * after the selected node first (same rule as the other insert commands).
  */
 const SafeTable = Table.configure({ resizable: false }).extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      /** A table used for layout (e.g. a passage with a line-number column): no cell borders. */
+      borderless: {
+        default: false,
+        parseHTML: (element) => element.getAttribute("data-borderless") === "true",
+        renderHTML: (attributes) => (attributes.borderless ? { "data-borderless": "true" } : {}),
+      },
+    };
+  },
   addCommands() {
     const parent = this.parent?.();
     return {

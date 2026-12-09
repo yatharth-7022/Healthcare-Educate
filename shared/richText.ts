@@ -108,6 +108,10 @@ function checkAttrs(type: string, attrs: Record<string, unknown>, isMark: boolea
     if (!Number.isInteger(attrs.start) || (attrs.start as number) < 1) return bad("start");
   }
 
+  if (type === "table" && "borderless" in attrs && typeof attrs.borderless !== "boolean") {
+    return bad("borderless");
+  }
+
   if (type === "tableCell" || type === "tableHeader") {
     for (const name of ["colspan", "rowspan"] as const) {
       const v = attrs[name];

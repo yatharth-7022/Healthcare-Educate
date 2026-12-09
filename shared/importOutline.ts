@@ -40,6 +40,8 @@ export const analyzeImportSchema = z.object({
     )
     .min(1)
     .max(1500),
+  /** Problems found in an earlier reading of the same file, so the model can correct itself. */
+  problems: z.array(z.string().max(300)).max(20).optional(),
 });
 
 export type AnalyzeImportRequest = z.infer<typeof analyzeImportSchema>;

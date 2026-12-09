@@ -188,6 +188,26 @@
   margin: 0;
 }
 
+/* A layout table (e.g. a numbered passage: text in one column, line numbers in the next). */
+.qb-rich table[data-borderless="true"] {
+  font-size: inherit;
+}
+
+.qb-rich table[data-borderless="true"] th,
+.qb-rich table[data-borderless="true"] td {
+  border: 0;
+  padding: 0.0625rem 0;
+}
+
+/* The narrow last column of a two-column layout table holds the line numbers. */
+.qb-rich table[data-borderless="true"] td:nth-child(2):last-child {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+  padding-left: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .qb-rich sub,
 .qb-rich sup {
   font-size: 0.75em;

@@ -37,29 +37,43 @@ export async function parseQuestionDoc(
   if (!units.length) throw new Error("This file has no text.");
 
   // Picture units carry their picture index; `analyze` swaps it for a small copy of the picture.
-  const layout = await analyze(
-    {
-      fileName,
-      units: units.map((unit) => {
-        const index = imageIndexOf(unit.node);
-        const image = index === null ? undefined : content.images[index];
-        return {
-          id: unit.id,
-          text: describeUnit(unit),
-          ...(image && SHOWABLE.test(image.contentType)
-            ? { image: `data:${image.contentType};base64,${image.base64}` }
-            : {}),
-        };
-      }),
-    },
-    content.images,
-  );
+  const request: AnalyzeImportRequest = {
+    fileName,
+    units: units.map((unit) => {
+      const index = imageIndexOf(unit.node);
+      const image = index === null ? undefined : content.images[index];
+      return {
+        id: unit.id,
+        text: describeUnit(unit),
+        ...(image && SHOWABLE.test(image.contentType)
+          ? { image: `data:${image.contentType};base64,${image.base64}` }
+          : {}),
+      };
+    }),
+  };
 
+  let layout = await analyze(request, content.images);
   if (!layout.isQuestionSet) {
     throw new Error("No multiple-choice questions were found in this file.");
   }
+  let assembled = assembleSet(layout, units);
 
-  const assembled = assembleSet(layout, units);
+  // The model's labelling can vary between reads. If the first one left problems, read once more
+  // with those problems pointed out, and keep whichever reading is better.
+  if (assembled.errors.length) {
+    try {
+      const second = await analyze({ ...request, problems: assembled.errors.slice(0, 20) }, content.images);
+      if (second.isQuestionSet) {
+        const retried = assembleSet(second, units);
+        if (retried.errors.length < assembled.errors.length) {
+          layout = second;
+          assembled = retried;
+        }
+      }
+    } catch {
+      // keep the first reading and its errors
+    }
+  }
   const warnings = [...content.warnings, ...assembled.warnings];
   const errors = [...assembled.errors];
 

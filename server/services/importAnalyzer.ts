@@ -11,9 +11,9 @@ Roles:
 - passage: the shared stimulus that all questions refer to, including its pictures, captions, tables and equations.
 - extra_info: further shared information introduced part-way through, needed from a later question onward. Set "question" to the first question that uses it. Do not include a bare "Additional information" heading line (mark that "skip").
 - question: the question's own text, including pictures and tables that belong to it. Do not include a bare heading such as "Question 3".
-- option: one answer option. Set "letters" to its letter. Use one segment per option. If several options are written on one line, give each letter its own segment pointing at that same unit.
-- option_table: the options are the rows of a table. Point at the table unit and put all the letters in "letters".
-- option_picture: the options exist only inside a picture (the picture shows A, B, C, D). Point at the picture unit and put all the letters in "letters".
+- option: one answer option. Set "letters" to its letter. Use one segment per option. If several options are written on one line, give each letter its own segment pointing at that same unit. When an option is a letter line followed by its own picture or its own small table (for example a bold "A" line, then a picture or table, then "B", then its picture or table), make ONE "option" segment per option that covers the letter line and its picture or table together (from the letter line to the end of that option), with that letter. Never mark such letter lines "skip".
+- option_table: ONE table whose rows are all the options (a header row, then one row per option). Point at the table unit and put all the letters in "letters". Do not use it when each option has its own separate table.
+- option_picture: ONE picture that shows several options together (the picture itself contains A, B, C, D). Point at that picture unit and put all the letters in "letters". Do not use it for a picture that shows a single option.
 - strategy: the opening approach part of a worked solution. Exclude a heading line that only says "Strategy".
 - step: one titled part of a worked solution: its title unit followed by its body units, in the same segment. Always include the title line (for example a bold line such as "Why it works"); it is shown to students as the part's heading, so never mark it skip. Use one segment per part. Tips, common traps, shortcuts, terminology notes and summaries written for students are also "step" parts.
 - answer: the unit or units stating the correct answer in the worked solution. Exclude a heading line that only says "Answer".
@@ -84,6 +84,14 @@ export async function analyzeImportDocument(request: AnalyzeImportRequest): Prom
     }
   }
   if (text) content.push({ type: "input_text", text });
+  if (request.problems?.length) {
+    content.push({
+      type: "input_text",
+      text:
+        "\nA first reading of this document produced these problems. Read it again carefully and fix the labelling so they go away (do not invent content):\n" +
+        request.problems.map((problem) => `- ${problem}`).join("\n"),
+    });
+  }
 
   const client = new OpenAI({ apiKey, timeout: 150_000, maxRetries: 1 });
   let response: OpenAI.Responses.Response;

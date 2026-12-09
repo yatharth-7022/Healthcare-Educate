@@ -90,6 +90,16 @@ const ANSWER_LABEL = /^[\s✓✔]*(?:the\s+)?(?:correct\s+)?answer(?:\s+is)?\s*[
 const QUESTION_LABEL = /^\s*(?:question\s*|q\s*)\d+\s*[.):\-–—]\s*/i;
 const STRATEGY_LABEL = /^\s*strategy\s*[.:\-–—]\s*/i;
 
+/** The node with every paragraph indent removed. */
+function withoutIndent(node: RichNode): RichNode {
+  const attrs = node.attrs && "indent" in node.attrs ? Object.fromEntries(Object.entries(node.attrs).filter(([k]) => k !== "indent")) : node.attrs;
+  return {
+    ...node,
+    ...(attrs ? { attrs } : {}),
+    ...(node.content ? { content: node.content.map(withoutIndent) } : {}),
+  };
+}
+
 const withoutBold = (node: RichNode): RichNode => ({
   ...node,
   ...(node.marks ? { marks: node.marks.filter((mark) => mark.type !== "bold") } : {}),
@@ -182,6 +192,20 @@ function optionTable(node: RichNode, letters: string[]): PracticeOptionTable | n
   };
 }
 
+/** A table with no header row whose rows are "A | text", "B | text"...: each row is one text option. */
+function headerlessOptionRows(node: RichNode, letters: string[]): RichDoc[] | null {
+  const rows = node.type === "table" ? node.content ?? [] : [];
+  if (!letters.length || rows.length !== letters.length) return null;
+  const options: RichDoc[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const cells = rows[i].content ?? [];
+    const label = new RegExp(`^\\(?${letters[i]}\\)?[.):]?$`, "i");
+    if (cells.length !== 2 || !label.test(plainOf(cells[0]).trim())) return null;
+    options.push(asDoc((cells[1].content ?? []).map(withoutBold)));
+  }
+  return options;
+}
+
 export type Assembled = {
   stem: StemBlock[];
   questions: PracticeMcqQuestion[];
@@ -196,9 +220,17 @@ export function assembleSet(layout: ImportLayout, units: DocUnit[]): Assembled {
   const warnings: string[] = [...layout.concerns];
   const used = new Set<number>();
 
+  // Word indents are kept for the passage, extra information and question text (poems, quotes).
+  // Elsewhere (options, solutions) they only line up labels, so they are dropped.
+  const keepsIndent = new Set<ImportRole>(["passage", "extra_info", "question"]);
+  const plainUnits = units.map((unit) => ({ ...unit, node: withoutIndent(unit.node) }));
+
   const segments: Segment[] = layout.segments.map((segment) => ({
     ...segment,
-    units: units.slice(Math.max(segment.from, 0), Math.min(segment.to, units.length - 1) + 1),
+    units: (keepsIndent.has(segment.role) ? units : plainUnits).slice(
+      Math.max(segment.from, 0),
+      Math.min(segment.to, units.length - 1) + 1,
+    ),
   }));
   segments.sort((a, b) => a.from - b.from);
 
@@ -232,15 +264,24 @@ export function assembleSet(layout: ImportLayout, units: DocUnit[]): Assembled {
 
   const questions = numbers.map((number, index): PracticeMcqQuestion => {
     const name = `Question ${index + 1}`;
+    const lettersOf = (s: Segment) => s.letters.toUpperCase().split("").filter((c) => LETTERS.includes(c));
     const pictureOptions = pick("option_picture", number);
-    const prompt = unitsOf([...pick("question", number), ...pictureOptions])
+    // A picture that belongs to one option (its letter is given) becomes that option's content.
+    // One picture showing several options at once stays with the question, and the options are
+    // just their letters. Models label "a letter line followed by its picture" either way, so
+    // both readings are accepted.
+    const combinedPictures = pictureOptions.filter((s) => lettersOf(s).length >= 2);
+    const ownPictures = pictureOptions.filter((s) => lettersOf(s).length === 1);
+    const picturesPerOption = ownPictures.length > 0 && combinedPictures.length === 0;
+    const promptPictures = picturesPerOption ? pictureOptions.filter((s) => lettersOf(s).length === 0) : pictureOptions;
+    const prompt = unitsOf([...pick("question", number), ...promptPictures])
       .sort((a, b) => a.id - b.id)
       .filter((unit, i, all) => i === 0 || unit.id !== all[i - 1].id);
     if (prompt[0]) prompt[0] = { ...prompt[0], node: stripLabel(prompt[0].node, QUESTION_LABEL) };
 
     let options: RichDoc[] = [];
+    let optionBlocks: StemBlock[][] | undefined;
     let table: PracticeOptionTable | null = null;
-    const lettersOf = (s: Segment) => s.letters.toUpperCase().split("").filter((c) => LETTERS.includes(c));
     const tableSegment = pick("option_table", number)[0];
     const typed = pick("option", number)
       .filter((s) => lettersOf(s).length > 0)
@@ -251,16 +292,70 @@ export function assembleSet(layout: ImportLayout, units: DocUnit[]): Assembled {
       unitsOf([tableSegment]);
       table = tableSegment.units[0] ? optionTable(tableSegment.units[0].node, lettersOf(tableSegment)) : null;
       if (table) options = lettersOf(tableSegment).map((letter) => asDoc([{ type: "paragraph", content: [{ type: "text", text: letter }] }]));
-      else errors.push(`${name}: the options table could not be read.`);
-    } else if (typed.length) {
+      else {
+        const rows = tableSegment.units[0] ? headerlessOptionRows(tableSegment.units[0].node, lettersOf(tableSegment)) : null;
+        if (rows) options = rows;
+        else errors.push(`${name}: the options table could not be read.`);
+      }
+    } else if (typed.length || picturesPerOption) {
       unitsOf(typed);
-      options = typed.map((segment) => {
+      const textOf = (segment: (typeof typed)[number], skip?: Set<number>) => {
         const sameLine = typed.filter((other) => other.from === segment.from).map((other) => other.letter);
-        let nodes = nodesOf(segment.units.map((unit) => ({ ...unit, list: undefined })));
+        let nodes = nodesOf(segment.units.filter((unit) => !skip?.has(unit.id)).map((unit) => ({ ...unit, list: undefined })));
         if (sameLine.length > 1 && nodes[0]) nodes = [partForLetter(nodes[0], segment.letter, sameLine)];
         if (nodes[0]) nodes = [stripLabel(nodes[0], optionLabel(segment.letter)), ...nodes.slice(1)];
-        return asDoc(nodes);
+        return nodes;
+      };
+
+      // Each option is its text (if any) and its own pictures. Pictures go in `optionBlocks`, the
+      // card layout the editor uses for picture options, not into the text.
+      let parts: { letter: string; text: RichNode[]; pictures: RichNode[] }[];
+      if (!picturesPerOption) {
+        parts = typed.map((segment) => {
+          const nodes = textOf(segment);
+          return {
+            letter: segment.letter,
+            text: nodes.filter((node) => node.type !== "qbImage"),
+            pictures: nodes.filter((node) => node.type === "qbImage"),
+          };
+        });
+      } else {
+        const ownByLetter = ownPictures
+          .map((s) => ({ ...s, letter: lettersOf(s)[0] }))
+          .sort((a, b) => a.from - b.from);
+        unitsOf(ownByLetter);
+        const letters = Array.from(new Set([...typed, ...ownByLetter].map((s) => s.letter))).sort(
+          (a, b) => LETTERS.indexOf(a) - LETTERS.indexOf(b),
+        );
+        parts = letters.map((letter) => {
+          const pictureUnits = ownByLetter
+            .filter((s) => s.letter === letter)
+            .flatMap((s) => s.units)
+            .filter((unit, i, all) => all.findIndex((other) => other.id === unit.id) === i);
+          // A picture that also sits inside a text segment (letter line + picture) is drawn once.
+          const skip = new Set(pictureUnits.map((unit) => unit.id));
+          return {
+            letter,
+            text: typed.filter((s) => s.letter === letter).flatMap((segment) => textOf(segment, skip)),
+            pictures: pictureUnits.map((unit) => unit.node),
+          };
+        });
+      }
+
+      options = parts.map(({ letter, text, pictures }) => {
+        // A line that only repeats the letter says nothing more once pictures follow; the letter
+        // itself stays as the option's text so the option is never empty.
+        const letterOnly = new RegExp(`^\\s*\\(?${letter}\\)?[\\s.):\\-–—]*$`, "i");
+        const onlyLetter = text.every((node) => node.type === "paragraph" && letterOnly.test(plainOf(node)));
+        return asDoc(
+          pictures.length && onlyLetter
+            ? [{ type: "paragraph", content: [{ type: "text", text: letter }] }]
+            : text,
+        );
       });
+      if (parts.some((part) => part.pictures.length)) {
+        optionBlocks = parts.map((part) => part.pictures.map((node) => imageBlock(node)));
+      }
     } else if (pictureOptions[0]) {
       options = lettersOf(pictureOptions[0]).map((letter) =>
         asDoc([{ type: "paragraph", content: [{ type: "text", text: letter }] }]),
@@ -292,7 +387,7 @@ export function assembleSet(layout: ImportLayout, units: DocUnit[]): Assembled {
     const steps = stepSegments.map((segment) => {
       const part = unitsOf([segment]);
       // If the AI left the part's bold title line out, take it back from just above the part.
-      const above = units[part[0].id - 1];
+      const above = plainUnits[part[0].id - 1];
       const titled = isBoldLine(part[0]) || part[0].heading;
       if (!titled && above && !used.has(above.id) && isBoldLine(above)) {
         used.add(above.id);
@@ -329,6 +424,7 @@ export function assembleSet(layout: ImportLayout, units: DocUnit[]): Assembled {
       prompt: spaced(nodesOf(prompt)),
       options,
       ...(table ? { optionTable: table } : {}),
+      ...(optionBlocks ? { optionBlocks, optionColumns: 1 as const } : {}),
       correctOptionIndex: Math.max(correct, 0),
       ...(hasSolution
         ? {

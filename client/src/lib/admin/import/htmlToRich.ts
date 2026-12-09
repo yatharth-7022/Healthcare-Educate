@@ -1,5 +1,12 @@
 import type { RichDoc, RichMark, RichNode } from "@shared/models/practice";
-import { EQUATION_MARKER_RE, IMAGE_SRC_PREFIX, type DocxEquation } from "./readDocx";
+import {
+  BORDERLESS_MARKER,
+  EQUATION_MARKER_RE,
+  IMAGE_SRC_PREFIX,
+  INDENT_MARKER_RE,
+  LAYOUT_MARKERS_RE,
+  type DocxEquation,
+} from "./readDocx";
 
 /** Turns the HTML elements read from a Word file into the editor's rich-text format. */
 
@@ -22,6 +29,38 @@ export function elementChildren(el: any): any[] {
   return childNodes(el).filter((node) => node.nodeType === 1);
 }
 
+function firstTextNode(el: any): any | null {
+  for (const child of childNodes(el)) {
+    if (child.nodeType === 3 && child.nodeValue) return child;
+    if (child.nodeType === 1) {
+      const found = firstTextNode(child);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+/** Removes `prefix` from the start of the element's text and returns the match, if it is there. */
+function takeLeadingMarker(el: any, test: (text: string) => string | null): string | null {
+  const node = firstTextNode(el);
+  const matched = node ? test(String(node.nodeValue)) : null;
+  if (!node || matched === null) return null;
+  const rest = String(node.nodeValue).slice(matched.length);
+  node.data = rest;
+  node.nodeValue = rest;
+  return matched;
+}
+
+/** The indent step a paragraph was given in Word (0 when none); the marker is removed. */
+const takeIndent = (el: any): number => {
+  const matched = takeLeadingMarker(el, (text) => INDENT_MARKER_RE.exec(text)?.[0] ?? null);
+  return matched ? Number(/\d+/.exec(matched)![0]) : 0;
+};
+
+/** True when the table's first paragraph carries the "no borders" marker; the marker is removed. */
+const takeBorderless = (el: any): boolean =>
+  takeLeadingMarker(el, (text) => (text.startsWith(BORDERLESS_MARKER) ? BORDERLESS_MARKER : null)) !== null;
+
 function imageNode(el: any): RichNode {
   return {
     type: "qbImage",
@@ -39,7 +78,7 @@ export function createRichConverter(equations: DocxEquation[]) {
 
     for (const node of nodes) {
       if (node.nodeType === 3) {
-        const parts = String(node.nodeValue).split(EQUATION_MARKER_RE);
+        const parts = String(node.nodeValue).replace(LAYOUT_MARKERS_RE, "").split(EQUATION_MARKER_RE);
         parts.forEach((part, i) => {
           if (i % 2 === 0) pushText(part);
           else out.push({ type: "mathInline", attrs: { latex: equations[Number(part)].latex } });
@@ -118,10 +157,12 @@ export function createRichConverter(equations: DocxEquation[]) {
       return [{ type: tag === "ul" ? "bulletList" : "orderedList", content: elementChildren(el).map(listItem) }];
     }
     if (tag === "table") {
+      const borderless = takeBorderless(el);
       const rows: any[] = Array.from(el.getElementsByTagName("tr") as any);
       return [
         {
           type: "table",
+          ...(borderless ? { attrs: { borderless: true } } : {}),
           content: rows.map((row) => ({
             type: "tableRow",
             content: elementChildren(row).map((c) => cell(c, c.localName === "th" ? "tableHeader" : "tableCell")),
@@ -130,14 +171,18 @@ export function createRichConverter(equations: DocxEquation[]) {
       ];
     }
     if (tag === "img") return [imageNode(el)];
-    return paragraphs(inline(el));
+    const indent = takeIndent(el);
+    const nodes = paragraphs(inline(el));
+    return indent
+      ? nodes.map((node) => (node.type === "paragraph" ? { ...node, attrs: { ...node.attrs, indent } } : node))
+      : nodes;
   };
 
   /** Word paragraphs are spaced apart; the editor's default is no gap, so ask for one. */
   const doc = (nodes: RichNode[]): RichDoc => ({
     type: "doc",
     content: nodes.map((node, i) =>
-      node.type === "paragraph" && i < nodes.length - 1 ? { ...node, attrs: { spaceAfter: "0.5" } } : node,
+      node.type === "paragraph" && i < nodes.length - 1 ? { ...node, attrs: { ...node.attrs, spaceAfter: "0.5" } } : node,
     ),
   });
 
