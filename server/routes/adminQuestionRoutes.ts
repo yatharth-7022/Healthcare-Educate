@@ -104,6 +104,14 @@ router.patch(
   }),
 );
 
+router.delete(
+  "/question-sets/:id",
+  asyncHandler(async (req: Request, res: Response) => {
+    await adminQuestionService.deleteQuestionSet(parseId(req.params.id, "id"));
+    return res.status(200).json({ status: "success", data: { deleted: true } });
+  }),
+);
+
 router.get(
   "/question-sets/:id/revisions",
   asyncHandler(async (req: Request, res: Response) => {

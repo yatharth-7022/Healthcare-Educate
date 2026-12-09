@@ -261,6 +261,34 @@ export class AdminQuestionService {
   }
 
   /**
+   * Permanently deletes a set (and its saved revisions and question reports). Refused once any
+   * student has answered it or had it in a practice attempt: deleting would wipe their history,
+   * so the set should be hidden instead.
+   */
+  async deleteQuestionSet(setId: number): Promise<void> {
+    await prisma.$transaction(async (tx) => {
+      const existing = await tx.practiceQuestionSet.findUnique({
+        where: { id: setId },
+        select: { id: true },
+      });
+      if (!existing) throw new NotFoundError("Question set not found");
+
+      const answered = Object.keys(await loadAnswerCounts(tx, setId)).length;
+      const inAttempts = await tx.practiceAttempt.count({
+        where: { questionSetIds: { has: setId } },
+      });
+      if (answered > 0 || inAttempts > 0) {
+        throw new ConflictError(
+          "Students have already used this set, so deleting it would erase their history. Hide it instead.",
+        );
+      }
+
+      await tx.practiceQuestionReport.deleteMany({ where: { questionSetId: setId } });
+      await tx.practiceQuestionSet.delete({ where: { id: setId } });
+    });
+  }
+
+  /**
    * Saves an edited set; students see it on their next load. In one transaction:
    * stale-edit check → guard answered questions → snapshot the old version → write → re-mark
    * answers whose key changed → resync in-progress attempt totals.

@@ -66,6 +66,12 @@ export function setAdminQuestionSetPublished(id: number, isPublished: boolean) {
   });
 }
 
+export function deleteAdminQuestionSet(id: number) {
+  return authenticatedRequest<{ deleted: boolean }>(`/api/admin/question-sets/${id}`, {
+    method: "DELETE",
+  });
+}
+
 export function listQuestionSetRevisions(id: number) {
   return authenticatedRequest<{ revisions: QuestionSetRevisionSummary[] }>(
     `/api/admin/question-sets/${id}/revisions`,

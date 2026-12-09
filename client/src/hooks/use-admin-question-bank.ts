@@ -3,6 +3,7 @@ import type { UpdateQuestionSetInput } from "@shared/models/adminQuestionBank";
 import type { CreatePracticeQuestionSetInput } from "@shared/models/practice";
 import {
   createAdminQuestionSet,
+  deleteAdminQuestionSet,
   getAdminQuestionSet,
   getQuestionSetRevision,
   listQuestionSetRevisions,
@@ -67,6 +68,17 @@ export function usePublishAdminQuestionSet() {
   return useMutation({
     mutationFn: ({ id, isPublished }: { id: number; isPublished: boolean }) =>
       setAdminQuestionSetPublished(id, isPublished),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ADMIN_SETS_KEY });
+      invalidateStudentContent(queryClient);
+    },
+  });
+}
+
+export function useDeleteAdminQuestionSet() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => deleteAdminQuestionSet(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ADMIN_SETS_KEY });
       invalidateStudentContent(queryClient);

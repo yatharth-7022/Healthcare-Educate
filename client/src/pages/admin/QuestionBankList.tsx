@@ -1,14 +1,24 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Loader2, Pencil, Plus, Upload } from "lucide-react";
+import { Loader2, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { usePracticeProgressSummary } from "@/hooks/use-practice-progress";
-import { useAdminQuestionSets, usePublishAdminQuestionSet } from "@/hooks/use-admin-question-bank";
+import { useAdminQuestionSets, useDeleteAdminQuestionSet, usePublishAdminQuestionSet } from "@/hooks/use-admin-question-bank";
 
 const ALL = "all";
 
@@ -24,6 +34,8 @@ export default function QuestionBankList() {
     subcategoryId: subcategoryId === ALL ? undefined : subcategoryId,
   });
   const publish = usePublishAdminQuestionSet();
+  const remove = useDeleteAdminQuestionSet();
+  const [toDelete, setToDelete] = useState<{ id: number; title: string } | null>(null);
 
   const categories = catalog.data?.categories ?? [];
   const subcategories = categories.find((c) => c.id === categoryId)?.subcategories ?? [];
@@ -156,6 +168,15 @@ export default function QuestionBankList() {
                       <Button size="sm" variant="outline" onClick={() => setLocation(`/admin/question-bank/${set.id}`)}>
                         <Pencil className="mr-1.5 h-3.5 w-3.5" /> Edit
                       </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="ml-2 text-destructive hover:text-destructive"
+                        aria-label={`Delete ${set.title}`}
+                        onClick={() => setToDelete({ id: set.id, title: set.title })}
+                      >
+                        <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete
+                      </Button>
                     </td>
                   </tr>
                 ))}
@@ -164,6 +185,40 @@ export default function QuestionBankList() {
           </div>
         )}
       </div>
+      <AlertDialog open={toDelete !== null} onOpenChange={(open) => !open && !remove.isPending && setToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this question set?</AlertDialogTitle>
+            <AlertDialogDescription>
+              “{toDelete?.title}” and all its questions will be permanently deleted. This can't be undone. If students
+              have already used it, it can't be deleted; hide it instead.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={remove.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={remove.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(event) => {
+                event.preventDefault();
+                if (!toDelete) return;
+                remove.mutate(toDelete.id, {
+                  onSuccess: () => {
+                    toast({ title: "Deleted", description: toDelete.title });
+                    setToDelete(null);
+                  },
+                  onError: (error) => {
+                    toast({ variant: "destructive", title: "Could not delete", description: error instanceof Error ? error.message : undefined });
+                    setToDelete(null);
+                  },
+                });
+              }}
+            >
+              {remove.isPending ? "Deleting…" : "Delete permanently"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   );
 }
