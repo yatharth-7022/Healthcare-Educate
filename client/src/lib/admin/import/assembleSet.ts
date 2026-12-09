@@ -92,6 +92,11 @@ const STRATEGY_LABEL = /^\s*strategy\s*[.:\-–—]\s*/i;
 
 /** The node with every paragraph indent removed. */
 function withoutIndent(node: RichNode): RichNode {
+  if (node.type === "paragraph" && node.content?.[0]?.type === "text") {
+    const [first, ...rest] = node.content;
+    const text = first.text!.replace(/^\u00A0+/, "");
+    node = { ...node, content: text ? [{ ...first, text }, ...rest] : rest };
+  }
   const attrs = node.attrs && "indent" in node.attrs ? Object.fromEntries(Object.entries(node.attrs).filter(([k]) => k !== "indent")) : node.attrs;
   return {
     ...node,

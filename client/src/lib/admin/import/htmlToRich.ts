@@ -68,6 +68,13 @@ function imageNode(el: any): RichNode {
   };
 }
 
+/**
+ * Typed paragraph-start indent (spaces or a tab). Browsers collapse these, so they become non-breaking spaces,
+ * which render in every view. `assembleSet` removes them again from options and solutions.
+ */
+const LEADING_BLANKS_RE = /^(?:[ \t\u00A0]{2,}|\t)/;
+export const TEXT_INDENT = "\u00A0".repeat(4);
+
 export function createRichConverter(equations: DocxEquation[]) {
   /** Inline content of some nodes. Images come back in the list and are split out by `paragraphs`. */
   const inlineNodes = (nodes: any[], marks: RichMark[] = []): RichNode[] => {
@@ -101,6 +108,10 @@ export function createRichConverter(equations: DocxEquation[]) {
     const out: RichNode[] = [];
     let line: RichNode[] = [];
     const flush = () => {
+      const first = line[0];
+      if (first?.type === "text" && LEADING_BLANKS_RE.test(first.text!)) {
+        line[0] = { ...first, text: first.text!.replace(LEADING_BLANKS_RE, TEXT_INDENT) };
+      }
       if (line.some((node) => node.type !== "hardBreak" && (node.type !== "text" || node.text!.trim()))) {
         out.push({ type: "paragraph", content: line });
       }
