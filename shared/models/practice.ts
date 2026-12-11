@@ -152,6 +152,8 @@ export type WorkedSolution = {
   answer: RichText;
   /** Render the answer callout before steps[answerIndex]; defaults to after the last step. */
   answerIndex?: number;
+  /** Render the eliminations before steps[eliminationsIndex]; defaults to after the last step. */
+  eliminationsIndex?: number;
 };
 
 /**

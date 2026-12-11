@@ -391,6 +391,9 @@ export function removeSolutionStep(solution: WorkedSolution, index: number): Wor
     ...solution,
     steps,
     ...(solution.answerIndex !== undefined ? { answerIndex: Math.min(solution.answerIndex, steps.length) } : {}),
+    ...(solution.eliminationsIndex !== undefined
+      ? { eliminationsIndex: Math.min(solution.eliminationsIndex, steps.length) }
+      : {}),
   };
 }
 
@@ -403,6 +406,12 @@ export function moveSolutionStep(solution: WorkedSolution, from: number, to: num
 export function setAnswerPosition(solution: WorkedSolution, stepIndex: number | undefined): WorkedSolution {
   const { answerIndex: _drop, ...rest } = solution;
   return stepIndex === undefined || stepIndex >= solution.steps.length ? rest : { ...rest, answerIndex: stepIndex };
+}
+
+/** `undefined` puts the eliminations after the last step (the default). */
+export function setEliminationsPosition(solution: WorkedSolution, stepIndex: number | undefined): WorkedSolution {
+  const { eliminationsIndex: _drop, ...rest } = solution;
+  return stepIndex === undefined || stepIndex >= solution.steps.length ? rest : { ...rest, eliminationsIndex: stepIndex };
 }
 
 export function addElimination(solution: WorkedSolution, optionCount: number): WorkedSolution {

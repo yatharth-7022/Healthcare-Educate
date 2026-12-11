@@ -15,6 +15,7 @@ import {
   removeSolutionStep,
   replaceAt,
   setAnswerPosition,
+  setEliminationsPosition,
   setExplanation,
 } from "@/lib/admin/editorState";
 
@@ -119,6 +120,53 @@ export function WorkedSolutionEditor({ question, onChange }: Props) {
     </div>
   );
 
+  const hasEliminations = !!solution.eliminations && solution.eliminations.length > 0;
+  const eliminationsAt = Math.min(solution.eliminationsIndex ?? solution.steps.length, solution.steps.length);
+  const eliminationsSection = (
+    <section className="space-y-2" data-testid="solution-eliminations">
+      <h4 className={HEADING_CLASS}>Eliminations</h4>
+      <ul className="list-disc space-y-1.5 pl-6 text-sm leading-relaxed text-foreground/90 marker:text-muted-foreground">
+        {(solution.eliminations ?? []).map((elimination, i) => (
+          <li key={i} className="group relative pl-1">
+            <div className="flex items-start gap-2">
+              <Select
+                value={elimination.option}
+                onValueChange={(option) => set({ eliminations: replaceAt(solution.eliminations!, i, { ...elimination, option }) })}
+              >
+                <SelectTrigger className="h-7 w-16 shrink-0 text-xs font-semibold" aria-label={`Elimination ${i + 1} option`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {OPTION_LABELS.slice(0, question.options.length).map((label) => (
+                    <SelectItem key={label} value={label}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <span className="pt-0.5">—</span>
+              <RichEditorField
+                value={elimination.reason}
+                onChange={(doc) => set({ eliminations: replaceAt(solution.eliminations!, i, { ...elimination, reason: doc }) })}
+                legacyFormat="markdown"
+                className="min-w-0 flex-1"
+                ariaLabel={`Elimination ${i + 1} reason`}
+              />
+            </div>
+            <Hover>
+              <IconButton label={`Delete elimination ${i + 1}`} danger onClick={() => update(removeElimination(solution, i), true)}>
+                <Trash2 className="h-3.5 w-3.5" />
+              </IconButton>
+            </Hover>
+          </li>
+        ))}
+      </ul>
+      <Button type="button" size="sm" variant="outline" className="border-dashed" onClick={() => update(addElimination(solution, question.options.length), true)}>
+        <Plus className="mr-1 h-4 w-4" /> Add elimination
+      </Button>
+    </section>
+  );
+
   return (
     <div className="space-y-4 rounded-lg border border-border bg-card p-5" data-testid="solution-editor">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -140,6 +188,24 @@ export function WorkedSolutionEditor({ question, onChange }: Props) {
               ))}
             </SelectContent>
           </Select>
+          {hasEliminations && (
+            <Select
+              value={solution.eliminationsIndex === undefined || solution.eliminationsIndex >= solution.steps.length ? "end" : String(solution.eliminationsIndex)}
+              onValueChange={(value) => update(setEliminationsPosition(solution, value === "end" ? undefined : Number(value)), true)}
+            >
+              <SelectTrigger className="h-8 w-[200px] text-xs" aria-label="Where the eliminations appear">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="end">Eliminations after last step</SelectItem>
+                {solution.steps.map((_, i) => (
+                  <SelectItem key={i} value={String(i)}>
+                    Eliminations before step {i + 1}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           <Button
             type="button"
             size="sm"
@@ -185,6 +251,7 @@ export function WorkedSolutionEditor({ question, onChange }: Props) {
         {solution.steps.map((step, i) => (
           <Fragment key={i}>
             {i === answerAt && answer}
+            {hasEliminations && i === eliminationsAt && eliminationsSection}
             <section className="group relative space-y-2" data-testid="solution-step">
               <RichEditorField
                 value={step.heading}
@@ -229,49 +296,8 @@ export function WorkedSolutionEditor({ question, onChange }: Props) {
           <Plus className="mr-1 h-4 w-4" /> Add step
         </Button>
 
-        {solution.eliminations && solution.eliminations.length > 0 ? (
-          <section className="space-y-2" data-testid="solution-eliminations">
-            <h4 className={HEADING_CLASS}>Eliminations</h4>
-            <ul className="list-disc space-y-1.5 pl-6 text-sm leading-relaxed text-foreground/90 marker:text-muted-foreground">
-              {solution.eliminations.map((elimination, i) => (
-                <li key={i} className="group relative pl-1">
-                  <div className="flex items-start gap-2">
-                    <Select
-                      value={elimination.option}
-                      onValueChange={(option) => set({ eliminations: replaceAt(solution.eliminations!, i, { ...elimination, option }) })}
-                    >
-                      <SelectTrigger className="h-7 w-16 shrink-0 text-xs font-semibold" aria-label={`Elimination ${i + 1} option`}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {OPTION_LABELS.slice(0, question.options.length).map((label) => (
-                          <SelectItem key={label} value={label}>
-                            {label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <span className="pt-0.5">—</span>
-                    <RichEditorField
-                      value={elimination.reason}
-                      onChange={(doc) => set({ eliminations: replaceAt(solution.eliminations!, i, { ...elimination, reason: doc }) })}
-                      legacyFormat="markdown"
-                      className="min-w-0 flex-1"
-                      ariaLabel={`Elimination ${i + 1} reason`}
-                    />
-                  </div>
-                  <Hover>
-                    <IconButton label={`Delete elimination ${i + 1}`} danger onClick={() => update(removeElimination(solution, i), true)}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </IconButton>
-                  </Hover>
-                </li>
-              ))}
-            </ul>
-            <Button type="button" size="sm" variant="outline" className="border-dashed" onClick={() => update(addElimination(solution, question.options.length), true)}>
-              <Plus className="mr-1 h-4 w-4" /> Add elimination
-            </Button>
-          </section>
+        {hasEliminations ? (
+          eliminationsAt >= solution.steps.length && eliminationsSection
         ) : (
           <Button type="button" size="sm" variant="outline" className="border-dashed" onClick={() => update(addElimination(solution, question.options.length), true)}>
             <Plus className="mr-1 h-4 w-4" /> Add eliminations
