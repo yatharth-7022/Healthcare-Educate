@@ -118,6 +118,7 @@ export const workedSolutionSchema = z.object({
     .optional(),
   answer: richTextSchema,
   answerIndex: z.number().int().nonnegative().optional(),
+  eliminationsIndex: z.number().int().nonnegative().optional(),
 });
 
 export const mcqQuestionSchema = z

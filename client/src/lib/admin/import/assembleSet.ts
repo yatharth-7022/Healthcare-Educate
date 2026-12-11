@@ -423,6 +423,11 @@ export function assembleSet(layout: ImportLayout, units: DocUnit[]): Assembled {
 
     const answerFrom = pick("answer", number)[0]?.from;
     const answerIndex = answerFrom === undefined ? steps.length : stepSegments.filter((s) => s.from < answerFrom).length;
+    // Steps written after the eliminations (a "common trap" note, say) keep their place after them.
+    const eliminationsFrom = Math.min(...pick("elimination", number).map((s) => s.from));
+    const eliminationsIndex = eliminations.length
+      ? stepSegments.filter((s) => s.from < eliminationsFrom).length
+      : steps.length;
 
     return {
       id: `q${index + 1}`,
@@ -439,6 +444,7 @@ export function assembleSet(layout: ImportLayout, units: DocUnit[]): Assembled {
               ...(eliminations.length ? { eliminations } : {}),
               answer: spaced(answerNodes),
               ...(answerIndex < steps.length ? { answerIndex } : {}),
+              ...(eliminationsIndex < steps.length ? { eliminationsIndex } : {}),
             },
           }
         : {}),

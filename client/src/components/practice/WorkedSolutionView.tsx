@@ -252,6 +252,9 @@ function Eliminations({ items }: { items: NonNullable<WorkedSolution["eliminatio
 export function WorkedSolutionView({ solution }: { solution: WorkedSolution }) {
   const answerIndex = Math.min(solution.answerIndex ?? solution.steps.length, solution.steps.length);
   const answer = <AnswerCallout answer={solution.answer} />;
+  const eliminations =
+    solution.eliminations && solution.eliminations.length > 0 ? <Eliminations items={solution.eliminations} /> : null;
+  const eliminationsIndex = Math.min(solution.eliminationsIndex ?? solution.steps.length, solution.steps.length);
 
   return (
     <div className="space-y-5">
@@ -259,12 +262,11 @@ export function WorkedSolutionView({ solution }: { solution: WorkedSolution }) {
       {solution.steps.map((step, i) => (
         <Fragment key={i}>
           {i === answerIndex && answer}
+          {i === eliminationsIndex && eliminations}
           <Section heading={step.heading} body={step.body} />
         </Fragment>
       ))}
-      {solution.eliminations && solution.eliminations.length > 0 && (
-        <Eliminations items={solution.eliminations} />
-      )}
+      {eliminationsIndex >= solution.steps.length && eliminations}
       {answerIndex >= solution.steps.length && answer}
     </div>
   );
